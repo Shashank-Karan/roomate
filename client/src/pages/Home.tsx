@@ -347,6 +347,32 @@ export default function Home() {
               <div className="absolute -bottom-8 -right-8 w-32 h-32 bg-white/10 rounded-full"></div>
             </Card>
 
+            {/* RoomTour Card */}
+            <Card className="group relative overflow-hidden border-0 bg-gradient-to-br from-yellow-400 to-orange-500 text-white shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:-translate-y-1">
+              <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+              <CardContent className="p-8 relative z-10">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                    <House className="w-7 h-7 text-white" />
+                  </div>
+                  <Badge className="bg-white/20 text-white border-white/30">
+                    Explore
+                  </Badge>
+                </div>
+                <h3 className="text-2xl font-bold mb-3">Room Tour</h3>
+                <p className="text-yellow-100 mb-6 leading-relaxed">
+                  Browse available room listings and find your next home or roommate match.
+                </p>
+                <Link href="/room-tour">
+                  <Button className="w-full bg-white text-yellow-600 hover:bg-yellow-50 font-semibold py-3 rounded-xl transition-colors">
+                    <House className="mr-2 w-4 h-4" />
+                    Explore Rooms
+                  </Button>
+                </Link>
+              </CardContent>
+              <div className="absolute -bottom-8 -right-8 w-32 h-32 bg-white/10 rounded-full"></div>
+            </Card>
+
             {/* My Matches Card */}
             <Card className="group relative overflow-hidden border-0 bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:-translate-y-1">
               <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>

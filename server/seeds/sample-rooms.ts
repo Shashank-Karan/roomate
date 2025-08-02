@@ -1,14 +1,17 @@
-import { getDb } from "../db";
-import { roomListings } from "../../shared/schema";
+
+import { db } from "../db.ts";
+import { roomListings } from "../../shared/schema.ts";
 
 import dotenv from "dotenv";
 dotenv.config();
 
-// Auto-run when script is executed directly  
-const isMainModule = import.meta.url.includes(process.argv[1]);
-if (isMainModule) {
-  seedSampleRooms().then(() => {
+// Auto-run when script is executed directly (ESM compatible check)
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1])) {
+  seedSampleRooms().then(async () => {
     console.log("Seeding completed");
+    // Show the seeded data for verification
+    const rooms = await db().select().from(roomListings);
+    console.log("Current room listings in DB:", rooms);
     process.exit(0);
   }).catch((error) => {
     console.error("Seeding failed:", error);
@@ -17,7 +20,7 @@ if (isMainModule) {
 }
 
 export async function seedSampleRooms() {
-  const db = getDb();
+
   
   const sampleRooms = [
     {
@@ -30,10 +33,10 @@ export async function seedSampleRooms() {
       roomType: "shared",
       maxOccupancy: 2,
       currentOccupancy: 1,
-      images: ["/placeholder-room-1.jpg"], // Keep as array, not JSON string
-      facilities: ["WiFi", "AC", "Parking", "Security", "Gym"], // Keep as array
-      nearbyPlaces: ["Metro Station - 500m", "Shopping Mall - 1km", "Hospital - 2km"], // Keep as array
-      contactInfo: { // Keep as object
+      images: ["/placeholder-room-1.jpg"],
+      facilities: ["WiFi", "AC", "Parking", "Security", "Gym"],
+      nearbyPlaces: ["Metro Station - 500m", "Shopping Mall - 1km", "Hospital - 2km"],
+      contactInfo: {
         phone: "+91-9876543210",
         whatsapp: "+91-9876543210",
         email: "contact@roommate.com"
@@ -141,12 +144,12 @@ export async function seedSampleRooms() {
 
   try {
     // Check if rooms already exist
-    const existingRooms = await db.select().from(roomListings);
+    const existingRooms = await db().select().from(roomListings);
     if (existingRooms.length === 0) {
       console.log("Seeding sample room listings...");
       
       // Insert rooms directly without JSON.stringify - let Drizzle handle the serialization
-      await db.insert(roomListings).values(sampleRooms);
+      await db().insert(roomListings).values(sampleRooms);
       console.log(`Successfully seeded ${sampleRooms.length} sample room listings.`);
     } else {
       console.log("Room listings already exist, skipping seed.");

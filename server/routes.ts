@@ -10,11 +10,38 @@ import { insertUserProfileSchema, insertSwipeSchema, insertMessageSchema, insert
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { NotificationService } from "./services/notificationService";
-import { notifications, users } from "@shared/schema";
-import { eq, desc, and } from "drizzle-orm";
-import { getDb } from "./db";
+import { notifications, users, roomListings } from "../shared/schema";
+import { eq, desc, and, ilike, lte } from "drizzle-orm";
+import { db } from "./db";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Room listings endpoint for RoomTour
+  // Room listings endpoint for RoomTour
+  app.get('/api/room-listings', async (req, res) => {
+    try {
+      const { location, maxRent, roomType } = req.query;
+      let whereClauses = [eq(roomListings.isActive, true)];
+      if (location) {
+        whereClauses.push(ilike(roomListings.location, `%${location}%`));
+      }
+      if (maxRent) {
+        const maxRentNumber = Number(Array.isArray(maxRent) ? maxRent[0] : maxRent);
+        if (!isNaN(maxRentNumber)) {
+          whereClauses.push(lte(roomListings.rentPerHead, maxRentNumber.toString()));
+        }
+      }
+      if (roomType) {
+        if (typeof roomType === "string") {
+          whereClauses.push(eq(roomListings.roomType, roomType));
+        }
+      }
+      const rooms = await db().select().from(roomListings).where(and(...whereClauses));
+      res.json(rooms);
+    } catch (error) {
+      console.error("Error fetching room listings:", error);
+      res.status(500).json({ message: "Failed to fetch room listings" });
+    }
+  });
   // Auth middleware
   const { isAuthenticated } = setupSimpleAuth(app);
 
@@ -104,7 +131,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/notifications - Get all notifications for the current user
   app.get("/api/notifications", isAuthenticated, async (req: any, res) => {
     try {
-      const userNotifications = await getDb()
+      const userNotifications = await db()
         .select({
           id: notifications.id,
           type: notifications.type,
@@ -151,7 +178,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const notificationId = req.params.id;
 
       // Verify the notification belongs to the current user
-      const notification = await getDb()
+      const notification = await db()
         .select()
         .from(notifications)
         .where(
@@ -167,7 +194,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Mark as read
-      await getDb()
+      await db()
         .update(notifications)
         .set({ isRead: true })
         .where(eq(notifications.id, notificationId));
@@ -182,7 +209,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/notifications/mark-all-read - Mark all notifications as read
   app.post("/api/notifications/mark-all-read", isAuthenticated, async (req: any, res) => {
     try {
-      await getDb()
+      await db()
         .update(notifications)
         .set({ isRead: true })
         .where(
@@ -205,7 +232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const notificationId = req.params.id;
 
       // Verify the notification belongs to the current user
-      const notification = await getDb()
+      const notification = await db()
         .select()
         .from(notifications)
         .where(
@@ -221,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Delete the notification
-      await getDb()
+      await db()
         .delete(notifications)
         .where(eq(notifications.id, notificationId));
 
@@ -743,7 +770,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const compatibilityScore = await compatibilityService.calculateCompatibility(userId, user.id);
             return {
               ...user,
-              compatibilityScore: Math.round(compatibilityScore) // Show real score
+              compatibilityScore: Math.round(compatibilityScore) // Show real score
             };
           } catch (error) {
             console.error(`Error calculating compatibility for user ${user.id}:`, error);
@@ -755,7 +782,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       
-      // Sort by compatibility score (highest first) and filter out very low scores
+      // Sort by compatibility score (highest first)
       const sortedUsers = usersWithScores.sort((a, b) => b.compatibilityScore - a.compatibilityScore);
       res.json(sortedUsers);
     } catch (error) {
@@ -1036,107 +1063,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error unbanning user:", error);
       res.status(500).json({ message: "Failed to unban user" });
-    }
-  });
-
-  // Room listings API routes
-  app.get('/api/room-listings', async (req, res) => {
-    try {
-      const { limit, location, maxRent, roomType } = req.query;
-      
-      if (location || maxRent || roomType) {
-        // Use search if filters are provided
-        const listings = await storage.searchRoomListings({
-          location: location as string,
-          maxRent: maxRent ? parseInt(maxRent as string) : undefined,
-          roomType: roomType as string,
-        });
-        res.json(listings);
-      } else {
-        // Get all listings
-        const listings = await storage.getAllRoomListings(
-          limit ? parseInt(limit as string) : undefined
-        );
-        res.json(listings);
-      }
-    } catch (error) {
-      console.error("Error fetching room listings:", error);
-      res.status(500).json({ message: "Failed to fetch room listings" });
-    }
-  });
-
-  app.get('/api/room-listings/:id', async (req, res) => {
-    try {
-      const { id } = req.params;
-      const listing = await storage.getRoomListing(id);
-      
-      if (!listing) {
-        return res.status(404).json({ message: "Room listing not found" });
-      }
-      
-      res.json(listing);
-    } catch (error) {
-      console.error("Error fetching room listing:", error);
-      res.status(500).json({ message: "Failed to fetch room listing" });
-    }
-  });
-
-  app.post('/api/room-listings', isAuthenticated, async (req: any, res) => {
-    try {
-      const listingData = {
-        ...req.body,
-        postedBy: req.user.id,
-      };
-      
-      const listing = await storage.createRoomListing(listingData);
-      res.status(201).json(listing);
-    } catch (error) {
-      console.error("Error creating room listing:", error);
-      res.status(500).json({ message: "Failed to create room listing" });
-    }
-  });
-
-  app.put('/api/room-listings/:id', isAuthenticated, async (req: any, res) => {
-    try {
-      const { id } = req.params;
-      const listing = await storage.getRoomListing(id);
-      
-      if (!listing) {
-        return res.status(404).json({ message: "Room listing not found" });
-      }
-      
-      // Check if user owns the listing or is admin
-      if (listing.postedBy !== req.user.id) {
-        return res.status(403).json({ message: "Unauthorized to update this listing" });
-      }
-      
-      const updatedListing = await storage.updateRoomListing(id, req.body);
-      res.json(updatedListing);
-    } catch (error) {
-      console.error("Error updating room listing:", error);
-      res.status(500).json({ message: "Failed to update room listing" });
-    }
-  });
-
-  app.delete('/api/room-listings/:id', isAuthenticated, async (req: any, res) => {
-    try {
-      const { id } = req.params;
-      const listing = await storage.getRoomListing(id);
-      
-      if (!listing) {
-        return res.status(404).json({ message: "Room listing not found" });
-      }
-      
-      // Check if user owns the listing or is admin  
-      if (listing.postedBy !== req.user.id) {
-        return res.status(403).json({ message: "Unauthorized to delete this listing" });
-      }
-      
-      await storage.deleteRoomListing(id);
-      res.json({ message: "Room listing deleted successfully" });
-    } catch (error) {
-      console.error("Error deleting room listing:", error);
-      res.status(500).json({ message: "Failed to delete room listing" });
     }
   });
 

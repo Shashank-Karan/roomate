@@ -101,6 +101,13 @@ export default function Landing() {
                 >
                   Learn More
                 </Button>
+                <a
+                  href="/room-tour"
+                  className="inline-block bg-gradient-to-r from-cyan-500 to-blue-500 text-white px-8 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl hover:from-cyan-600 hover:to-blue-600 transition-all duration-300"
+                  style={{ textAlign: 'center' }}
+                >
+                  🏠 Explore Room Tour
+                </a>
               </div>
               <div className="flex items-center mt-6 text-sm text-gray-500 space-x-6">
                 <div className="flex items-center">
